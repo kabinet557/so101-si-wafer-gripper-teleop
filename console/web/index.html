@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wafer Arm Console</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --line: #262c35; --text: #d9dee6; --dim: #8a94a3;
+  --accent: #4ea1ff; --act: #4ea1ff; --cmd: #f0b429; --plan: #3ccf91; --pose: #b48cff;
+  --rec: #ff7ab6; --warn: #ff6b6b; --ok: #3ccf91; --chip: #222832;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 13px/1.35 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+header { display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel);
+  position: sticky; top: 0; z-index: 5; }
+h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 600; }
+.chip { background: var(--chip); border: 1px solid var(--line); border-radius: 999px;
+  padding: 3px 10px; color: var(--dim); white-space: nowrap; }
+.chip b { color: var(--text); font-weight: 600; }
+.chip.on { border-color: var(--ok); color: var(--ok); }
+.chip.on b { color: var(--ok); }
+.chip.hot { border-color: var(--cmd); color: var(--cmd); }
+.chip.hot b { color: var(--cmd); }
+.seg { display: inline-flex; border: 1px solid #343d4a; border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 7px 16px; font-weight: 600; background: #1b2028; color: var(--dim); }
+.seg button.active.coarse { background: #3b2f12; color: var(--cmd); }
+.seg button.active.fine { background: #12324a; color: var(--accent); }
+.seg button small { font-weight: 400; opacity: .8; }
+button { background: #232a34; color: var(--text); border: 1px solid #343d4a;
+  border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: #1d3a5c; border-color: #2f6aa8; }
+button.danger { background: #4a1f24; border-color: #8a3a42; }
+button.big { font-weight: 600; padding: 6px 14px; }
+button.rev { background: #45203a; border-color: #8a3a72; font-weight: 600; }
+.spacer { flex: 1; }
+#warn, #hint { display: none; padding: 6px 12px; border-bottom: 1px solid; }
+#warn { background: #3a1d20; color: #ffb3b3; border-color: #6b2a30; }
+#hint { background: #2e2710; color: #ffe08a; border-color: #5c4a14; font-weight: 600; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 10px; padding: 10px; }
+@media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px; margin-bottom: 10px; }
+.panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim);
+  margin: 0 0 8px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 700px) { .views { grid-template-columns: 1fr; } }
+canvas { width: 100%; aspect-ratio: 1 / 1; background: #0b0e12; border: 1px solid var(--line);
+  border-radius: 6px; display: block; }
+.vlabel { color: var(--dim); font-size: 12px; margin: 0 0 4px; display: flex; justify-content: space-between; }
+.legend span { margin-left: 10px; }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
+.readout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stat { background: #12161b; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.stat .k { color: var(--dim); font-size: 11px; }
+.stat .v { font: 600 14px/1.3 ui-monospace, Consolas, monospace; }
+.row { display: grid; grid-template-columns: 130px 1fr 60px; gap: 8px; align-items: center; margin: 5px 0; }
+.row label { color: var(--dim); }
+.row output { font-family: ui-monospace, Consolas, monospace; text-align: right; }
+input[type=range] { width: 100%; }
+input[type=text], input[type=number], select { background: #10141a; color: var(--text);
+  border: 1px solid #343d4a; border-radius: 5px; padding: 4px 6px; font: inherit; }
+.checks { display: flex; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
+.checks label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+.btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+table { width: 100%; border-collapse: collapse; font: 12px ui-monospace, Consolas, monospace; }
+th, td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+th { color: var(--dim); font-weight: 500; }
+td:first-child, th:first-child { text-align: left; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; }
+kbd { background: #222832; border: 1px solid #3a4352; border-bottom-width: 2px; border-radius: 4px;
+  padding: 0 5px; font: 11px ui-monospace, Consolas, monospace; }
+#events { font: 11px ui-monospace, Consolas, monospace; color: var(--dim); max-height: 180px;
+  overflow: auto; white-space: pre-wrap; }
+.poses td button { padding: 1px 7px; }
+.note { color: var(--dim); font-size: 12px; margin: 4px 0; }
+.level { display: flex; gap: 10px; align-items: center; }
+.dim { color: var(--dim); }
+.big-num { font: 600 15px ui-monospace, Consolas, monospace; }
+.bar { height: 6px; background: #222832; border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--rec); }
+#padstate { font: 11px ui-monospace, Consolas, monospace; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wafer arm console</h1>
+  <span class="seg">
+    <button id="m_coarse" class="coarse" title="C">COARSE <small>leader</small></button>
+    <button id="m_fine" class="fine" title="F">FINE <small>keys / controller</small></button>
+  </span>
+  <span id="mode" class="chip"><b>—</b></span>
+  <span id="c_follower" class="chip">follower <b>—</b></span>
+  <span id="c_leader" class="chip">leader <b>—</b></span>
+  <span id="c_pad" class="chip">controller <b>—</b></span>
+  <span id="c_level" class="chip">level <b>off</b></span>
+  <span id="c_hz" class="chip">loop <b>—</b></span>
+  <span class="spacer"></span>
+  <button class="primary" id="b_connect">Connect follower</button>
+  <button id="b_leader">Connect leader</button>
+  <button class="big" id="b_hold" title="Esc">HOLD</button>
+  <button class="danger" id="b_release" title="Ramps back to the pose it had when connected, then torque off">Return &amp; release</button>
+</header>
+<div id="hint"></div>
+<div id="warn"></div>
+<main>
+  <section>
+    <div class="panel">
+      <h2>Live view
+        <span>
+          <select id="span" title="view width">
+            <option value="10">10 mm</option><option value="20">20 mm</option><option value="50">50 mm</option>
+            <option value="150" selected>150 mm</option><option value="400">400 mm</option>
+            <option value="800">800 mm</option>
+          </select>
+          <label class="dim"><input type="checkbox" id="follow" checked> follow tool</label>
+        </span>
+      </h2>
+      <div class="views">
+        <div><div class="vlabel"><span>Top (X up, Y left)</span><span class="legend">
+          <span><i style="background:var(--act)"></i>actual</span>
+          <span><i style="background:var(--cmd)"></i>command</span>
+          <span><i style="background:var(--rec)"></i>recorded (FINE)</span>
+          <span><i style="background:var(--plan)"></i>plan</span></span></div>
+          <canvas id="top" width="600" height="600"></canvas></div>
+        <div><div class="vlabel"><span>Side (reach R → , Z up)</span><span class="dim" id="gridlbl"></span></div>
+          <canvas id="side" width="600" height="600"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="readout">
+        <div class="stat"><div class="k">goal X Y Z (mm)</div><div class="v" id="r_goal">—</div></div>
+        <div class="stat"><div class="k">command X Y Z</div><div class="v" id="r_cmd">—</div></div>
+        <div class="stat"><div class="k">actual (encoders) X Y Z</div><div class="v" id="r_act">—</div></div>
+        <div class="stat"><div class="k">actual − command</div><div class="v" id="r_err">—</div></div>
+        <div class="stat"><div class="k">tilt actual / command</div><div class="v" id="r_tilt">—</div></div>
+        <div class="stat"><div class="k">speed</div><div class="v" id="r_speed">—</div></div>
+        <div class="stat"><div class="k">tracking (moving, 2 s)</div><div class="v" id="r_track">—</div></div>
+        <div class="stat"><div class="k">roughness / wobble (moving, 2 s)</div><div class="v" id="r_rough">—</div></div>
+      </div>
+      <p class="note">"Actual" is computed from the servo encoders through the arm model: it shows sag and backlash at the joints, not model or mounting errors. Your eye is the final check.</p>
+    </div>
+    <div class="panel">
+      <h2>Joints</h2>
+      <table id="joints"><thead><tr><th>joint</th><th>cmd°</th><th>sent°</th><th>actual°</th><th>err°</th><th>droop corr°</th><th>load</th><th>°C</th><th>V</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="panel">
+      <h2>Measurements <span class="dim" id="m_count"></span></h2>
+      <p class="note">Collected automatically in FINE: each time the arm settles at a new target (1 s still) one sample goes to measurements/settled.jsonl. "Raw" = droop correction off. Backlash = error approaching upward − downward.</p>
+      <table id="meas"><thead><tr><th>joint</th><th>err ↑°</th><th>err ↓°</th><th>backlash°</th><th>n ↑/↓</th><th>residual° (corr on)</th></tr></thead><tbody></tbody></table>
+      <p class="note" id="m_tip"></p>
+      <h2 style="margin-top:10px">Tuning runs (A↔B)</h2>
+      <table id="tuning"><thead><tr><th>time</th><th>v</th><th>a</th><th>τ</th><th>acc</th><th>droop</th><th>servo P/D/start, ff</th><th>rough</th><th>wobble</th><th>track</th><th>settle</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Fine motion recording <span class="dim" id="rec_state"></span></h2>
+      <div class="big-num" id="rec_sum">—</div>
+      <p class="note">Everything done in FINE is recorded from the moment FINE starts. Both buttons retrace that exact path back to that point as smooth glides. <b>Reverse</b> also undoes the gripper (an open becomes a close; nothing lifts until the jaw has closed or stalled on the wafer). <b>Retreat</b> leaves the gripper as it is: use it after releasing a wafer, to back away without it.</p>
+      <div class="row"><label for="p_rev_v">reverse mm/s</label><input type="range" id="p_rev_v" min="0.5" max="20" step="0.5"><output id="o_rev_v"></output></div>
+      <div class="row"><label for="p_rev_jv">any joint ≤ °/s</label><input type="range" id="p_rev_jv" min="1" max="30" step="1"><output id="o_rev_jv"></output></div>
+      <div class="row"><label for="p_lookahead">lag lookahead s</label><input type="range" id="p_lookahead" min="0" max="0.3" step="0.02"><output id="o_lookahead"></output></div>
+      <div class="btnrow">
+        <button class="rev" id="b_reverse" title="R: undo everything, gripper included (re-grips a released wafer)">⟲ Reverse (R)</button>
+        <button class="rev" id="b_retreat" title="Shift+R: same path back, gripper left as it is (leave a placed wafer behind)">⇠ Retreat (Shift+R)</button>
+        <button id="b_rec_reset" title="Forget the recording; Reverse will return here">Restart recording here</button>
+      </div>
+      <div class="bar"><i id="rev_bar"></i></div>
+    </div>
+
+    <div class="panel">
+      <h2>Fine motion</h2>
+      <div class="row"><label for="p_jog_step">key step mm</label><input type="range" id="p_jog_step" min="0" max="100" step="1"><output id="o_jog_step"></output></div>
+      <div class="row"><label for="p_hold_speed">key held = mm/s</label><input type="range" id="p_hold_speed" min="0" max="100" step="1"><output id="o_hold_speed"></output></div>
+      <div class="row"><label for="p_orbit_step">orbit step °</label><input type="range" id="p_orbit_step" min="0.05" max="5" step="0.05"><output id="o_orbit_step"></output></div>
+      <div class="row"><label for="p_orbit_speed">orbit held °/s</label><input type="range" id="p_orbit_speed" min="0.1" max="10" step="0.1"><output id="o_orbit_speed"></output></div>
+      <div class="row"><label for="p_pad_speed">stick full = mm/s</label><input type="range" id="p_pad_speed" min="0" max="100" step="1"><output id="o_pad_speed"></output></div>
+      <div class="row"><label for="p_v_max">max speed mm/s</label><input type="range" id="p_v_max" min="1" max="60" step="1"><output id="o_v_max"></output></div>
+      <div class="row"><label for="p_a_max">accel mm/s²</label><input type="range" id="p_a_max" min="10" max="400" step="5"><output id="o_a_max"></output></div>
+      <div class="row"><label for="p_tau">smoothing τ s</label><input type="range" id="p_tau" min="0" max="0.3" step="0.01"><output id="o_tau"></output></div>
+      <div class="row"><label for="p_w_max">tilt speed °/s</label><input type="range" id="p_w_max" min="1" max="60" step="1"><output id="o_w_max"></output></div>
+      <div class="row"><label for="p_grip_speed">gripper %/s</label><input type="range" id="p_grip_speed" min="5" max="150" step="5"><output id="o_grip_speed"></output></div>
+      <div class="row"><label for="p_servo_accel">servo accel</label><input type="range" id="p_servo_accel" min="4" max="254" step="2"><output id="o_servo_accel"></output></div>
+      <div class="checks">
+        <label title="FINE: send each joint's goal ahead by its measured lag and pre-load its backlash on the side it moves toward"><input type="checkbox" id="p_motion_ff"> anti-wobble feed-forward</label>
+        <button id="b_fit_motion" title="Refit lag/backlash per joint from the latest run logs">Refit from logs</button>
+      </div>
+      <p class="note" id="ff_note"></p>
+      <div style="border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0">
+        <div class="btnrow" style="margin:0 0 4px"><b class="dim" style="font-size:12px">SERVO TUNING (lift, elbow, wrist flex) · applies at next Connect</b></div>
+        <div class="btnrow" style="margin:0">
+          <select id="tune_preset">
+            <option value="">preset…</option>
+            <option value="16,32,16">Stock (P16 D32 start16)</option>
+            <option value="16,0,5">Low kick (P16 D0 start5)</option>
+            <option value="8,0,5">Issue #24 (P8 D0 start5)</option>
+          </select>
+          <label class="dim">P <input type="number" id="tune_p" min="4" max="64" style="width:52px"></label>
+          <label class="dim">D <input type="number" id="tune_d" min="0" max="64" style="width:52px"></label>
+          <label class="dim">start <input type="number" id="tune_start" min="0" max="50" style="width:52px"></label>
+        </div>
+        <p class="note" id="tune_note"></p>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="p_droop_comp"> droop correction</label>
+        <label title="COARSE only"><input type="checkbox" id="p_trigger_grip"> leader trigger drives gripper (COARSE)</label>
+      </div>
+      <div class="row"><label for="p_ki">droop gain /s</label><input type="range" id="p_ki" min="0.2" max="5" step="0.1"><output id="o_ki"></output></div>
+    </div>
+
+    <div class="panel">
+      <h2>Constraints</h2>
+      <div class="btnrow" style="margin:0 0 8px">
+        <button id="b_slide" title="level + lock height and sideways: only forward/back">Slide</button>
+        <button id="b_lower" title="level + lock forward and sideways: only up/down">Lower</button>
+        <button id="b_free" title="unlock all axes">Free</button>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="lock_f"> lock forward</label>
+        <label><input type="checkbox" id="lock_s"> lock sideways</label>
+        <label><input type="checkbox" id="lock_z"> lock height</label>
+        <label><input type="checkbox" id="level"> level (H)</label>
+      </div>
+      <div class="level">
+        <canvas id="bubble" width="128" height="128" style="aspect-ratio:1;width:64px"></canvas>
+        <div>
+          <div class="btnrow">
+            <button id="b_teach">Teach flat</button>
+            <button id="b_floor">Floor = here</button>
+            <button id="b_floor_clear">Clear floor</button>
+          </div>
+          <p class="note" id="flatnote"></p>
+        </div>
+      </div>
+      <div class="row"><label for="p_approach_mm">approach from mm</label><input type="range" id="p_approach_mm" min="0" max="40" step="1"><output id="o_approach_mm"></output></div>
+      <div class="row"><label for="p_approach_speed">approach mm/s</label><input type="range" id="p_approach_speed" min="0.5" max="20" step="0.5"><output id="o_approach_speed"></output></div>
+    </div>
+
+    <div class="panel">
+      <h2>Saved poses</h2>
+      <div class="btnrow"><input type="text" id="pose_name" placeholder="name, e.g. chuck" style="flex:1"><button id="b_save">Save here</button></div>
+      <table class="poses" id="poses" style="margin-top:6px"><thead><tr><th>name</th><th>X</th><th>Y</th><th>Z</th><th></th></tr></thead><tbody></tbody></table>
+      <h2 style="margin-top:10px">A↔B tuning test</h2>
+      <div class="btnrow">
+        <select id="t_a"></select><select id="t_b"></select>
+        <input type="number" id="t_n" value="3" min="1" max="20" style="width:56px" title="cycles">
+        <button id="b_test">Run</button>
+      </div>
+      <p class="note">Moves A→B→A… with the current settings, then logs roughness, tracking and settle error to measurements/tuning.jsonl. Change one setting at a time.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Gripper <span class="dim" id="g_val"></span></h2>
+      <div class="row"><label for="grip">0 open · 100 closed</label><input type="range" id="grip" min="0" max="100" step="1"><output id="o_grip"></output></div>
+    </div>
+
+    <div class="panel">
+      <h2>Keyboard <span class="dim">click the page first</span></h2>
+      <div class="keys">
+        <span><kbd>C</kbd> / <kbd>F</kbd></span><span>COARSE (follow the leader) / FINE</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd></span><span>forward / back along the jaw's heading (never turns the wafer)</span>
+        <span><kbd>←</kbd><kbd>→</kbd></span><span>sideways around the base, in mm (the wafer turns with the base)</span>
+        <span><kbd>A</kbd><kbd>D</kbd></span><span>orbit: pure base rotation by "orbit step" degrees (anticlockwise / clockwise); nothing else moves</span>
+        <span><kbd>E</kbd><kbd>Q</kbd> / <kbd>PgUp</kbd><kbd>PgDn</kbd></span><span>up / down</span>
+        <span>tap / hold</span><span>tap = one step · hold = smooth glide at "key held" speed</span>
+        <span><kbd>Shift</kbd> + move</span><span>step or glide ÷ 10</span>
+        <span><kbd>1</kbd>…<kbd>5</kbd></span><span>step 0.05 / 0.1 / 0.5 / 1 / 5 mm</span>
+        <span><kbd>H</kbd></span><span>level lock on / off (wafer horizontal)</span>
+        <span><kbd>I</kbd><kbd>K</kbd> <kbd>J</kbd><kbd>L</kbd></span><span>tilt (off under level lock)</span>
+        <span><kbd>[</kbd><kbd>]</kbd></span><span>gripper open / close 5 % (Shift 1 %)</span>
+        <span><kbd>R</kbd> / <kbd>Shift</kbd>+<kbd>R</kbd></span><span>Reverse (undo incl. gripper) / Retreat (path only)</span>
+        <span><kbd>Esc</kbd></span><span>HOLD (in COARSE: stop following)</span>
+      </div>
+      <h2 style="margin-top:10px">Game controller <span class="dim" id="padname">none: plug in, press a button</span></h2>
+      <div class="keys">
+        <span>left stick</span><span>FINE: forward/back and sideways</span>
+        <span>right stick ↕ / ↔</span><span>FINE: up/down / orbit around the base</span>
+        <span>LT / RT</span><span>gripper open / close (analog)</span>
+        <span>D-pad</span><span>FINE: 0.1 mm steps forward/back, sideways</span>
+        <span>LB / RB</span><span>stick speed − / +</span>
+        <span>B</span><span>HOLD</span>
+        <span>Y (hold 1 s)</span><span>Reverse to FINE start</span>
+        <span>View / Menu</span><span>COARSE / FINE</span>
+      </div>
+      <div id="padstate"></div>
+    </div>
+
+    <div class="panel"><h2>Events</h2><div id="events"></div></div>
+  </aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let S = {};
+const post = (o) => fetch('/cmd', {method: 'POST', body: JSON.stringify(o)}).catch(() => {});
+
+// ---------------------------------------------------------------- params
+const LOG = { jog_step: [0.01, 5.0], pad_speed: [0.1, 20.0], hold_speed: [0.1, 20.0] };     // log sliders
+const toSlider = (k, v) => LOG[k] ? 100 * Math.log(v / LOG[k][0]) / Math.log(LOG[k][1] / LOG[k][0]) : v;
+const fromSlider = (k, s) => LOG[k] ? +(LOG[k][0] * Math.pow(LOG[k][1] / LOG[k][0], s / 100)).toPrecision(2) : +s;
+const PARAMS = ['jog_step', 'hold_speed', 'orbit_step', 'orbit_speed', 'pad_speed', 'v_max', 'a_max', 'tau', 'w_max', 'grip_speed', 'servo_accel',
+  'ki', 'approach_mm', 'approach_speed', 'rev_v', 'rev_jv', 'lookahead'];
+for (const k of PARAMS) {
+  const el = $('p_' + k);
+  el.addEventListener('input', () => {
+    const v = fromSlider(k, el.value);
+    $('o_' + k).textContent = v;
+    post({type: 'set', values: {[k]: v}});
+  });
+}
+for (const k of ['droop_comp', 'trigger_grip', 'motion_ff']) {
+  $('p_' + k).addEventListener('change', (e) => post({type: 'set', values: {[k]: e.target.checked}}));
+}
+function syncParams(p) {
+  for (const k of PARAMS) {
+    const el = $('p_' + k);
+    if (document.activeElement === el) continue;
+    el.value = toSlider(k, p[k]);
+    $('o_' + k).textContent = p[k];
+  }
+  for (const k of ['droop_comp', 'trigger_grip', 'motion_ff']) {
+    if (document.activeElement !== $('p_' + k)) $('p_' + k).checked = p[k];
+  }
+}
+
+// ---------------------------------------------------------------- buttons
+const reverse = (pathOnly) => {
+  const r = S.rec || {};
+  if (!r.mm && !r.grips) { post({type: 'reverse', path_only: pathOnly}); return; }
+  const what = pathOnly
+    ? `Retreat ${r.mm} mm back to where FINE started, leaving the gripper as it is?`
+    : `Reverse ${r.mm} mm of fine motion` + (r.grips ? ` and ${r.grips} gripper action(s) (a release becomes a re-grip)` : '') +
+      ' back to where FINE started?';
+  if (confirm(what)) post({type: 'reverse', path_only: pathOnly});
+};
+$('m_coarse').onclick = () => post({type: 'mode', mode: 'coarse'});
+$('m_fine').onclick = () => post({type: 'mode', mode: 'fine'});
+$('b_connect').onclick = () => post({type: 'connect'});
+$('b_leader').onclick = () => post({type: 'connect_leader'});
+$('b_hold').onclick = () => post({type: 'hold'});
+$('b_release').onclick = () => {
+  if (confirm('Return to the start pose, then switch torque OFF?\nThe arm goes limp: support it if it is not resting.')) post({type: 'release', home: true});
+};
+$('b_teach').onclick = () => {
+  if (confirm('Is the wafer lying flat on the surface right now?\nThis jaw orientation will count as level.')) post({type: 'teach_flat'});
+};
+$('b_floor').onclick = () => post({type: 'floor'});
+$('b_fit_motion').onclick = () => post({type: 'fit_motion'});
+for (const k of ['p', 'd', 'start']) $('tune_' + k).addEventListener('change', (e) => post({type: 'set', values: {['tune_' + k]: +e.target.value}}));
+$('tune_preset').addEventListener('change', (e) => {
+  if (!e.target.value) return;
+  const [P, D, st] = e.target.value.split(',').map(Number);
+  post({type: 'set', values: {tune_p: P, tune_d: D, tune_start: st}});
+  e.target.value = '';
+});
+$('b_floor_clear').onclick = () => post({type: 'floor', clear: true});
+$('b_reverse').onclick = () => reverse(false);
+$('b_retreat').onclick = () => reverse(true);
+$('b_slide').onclick = () => post({type: 'preset', name: 'slide'});
+$('b_lower').onclick = () => post({type: 'preset', name: 'lower'});
+$('b_free').onclick = () => post({type: 'preset', name: 'free'});
+$('b_rec_reset').onclick = () => { if (confirm('Forget the recorded fine motion? Reverse will then return here.')) post({type: 'rec_reset'}); };
+for (const ax of 'fsz') $('lock_' + ax).onchange = (e) => post({type: 'lock', axis: ax, on: e.target.checked});
+$('level').onchange = (e) => post({type: 'level', on: e.target.checked});
+$('b_save').onclick = () => { post({type: 'pose_save', name: $('pose_name').value}); $('pose_name').value = ''; };
+$('b_test').onclick = () => post({type: 'test_ab', a: $('t_a').value, b: $('t_b').value, cycles: +$('t_n').value});
+$('grip').addEventListener('input', (e) => { $('o_grip').textContent = e.target.value; post({type: 'grip', value: +e.target.value}); });
+
+// ---------------------------------------------------------------- keyboard
+const typing = () => ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName) &&
+  document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
+const JOG = {
+  ArrowUp: ['f', 1], ArrowDown: ['f', -1], ArrowLeft: ['s', 1], ArrowRight: ['s', -1],
+  PageUp: ['z', 1], PageDown: ['z', -1], KeyE: ['z', 1], KeyQ: ['z', -1],
+};
+const TILT = { KeyI: ['pitch', 1], KeyK: ['pitch', -1], KeyJ: ['roll', 1], KeyL: ['roll', -1] };
+const ORBIT = { KeyA: 1, KeyD: -1 };      // anticlockwise (left) / clockwise (right), seen from above
+const STEPS = { Digit1: 0.05, Digit2: 0.1, Digit3: 0.5, Digit4: 1, Digit5: 5 };
+// Tap = one step. Hold (> 300 ms) = smooth glide at "key held" speed until
+// released: one continuous move instead of a train of stop-go steps.
+const held = {};           // code -> {axis, sign, fine, timer}
+let glideTimer = null;
+function glideVector() {
+  const v = [0, 0, 0], speed = (S.params && S.params.hold_speed) || 2, wspeed = (S.params && S.params.orbit_speed) || 2;
+  let w = 0;
+  for (const h of Object.values(held)) {
+    if (!h.gliding) continue;
+    if (h.axis === 'w') w += h.sign * wspeed * (h.fine ? 0.1 : 1);
+    else v['fsz'.indexOf(h.axis)] += h.sign * speed * (h.fine ? 0.1 : 1);
+  }
+  return [v, w];
+}
+function glideTick() {
+  const [v, w] = glideVector();
+  post({type: 'vel', v, w, mmps: true});
+  if (v.every(x => x === 0) && w === 0) { clearInterval(glideTimer); glideTimer = null; }
+}
+function releaseAll() { for (const k of Object.keys(held)) { clearTimeout(held[k].timer); delete held[k]; } if (glideTimer) glideTick(); }
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') { releaseAll(); post({type: 'hold'}); e.preventDefault(); return; }
+  if (typing() || e.ctrlKey || e.altKey || e.metaKey) return;
+  const fine = e.shiftKey;
+  if (JOG[e.code]) {
+    e.preventDefault();
+    if (e.repeat || held[e.code]) return;
+    const [axis, sign] = JOG[e.code];
+    post({type: 'jog', axis, sign, fine});
+    const h = held[e.code] = {axis, sign, fine, gliding: false};
+    h.timer = setTimeout(() => { h.gliding = true; if (!glideTimer) glideTimer = setInterval(glideTick, 100); glideTick(); }, 300);
+    return;
+  }
+  if (ORBIT[e.code] !== undefined) {
+    e.preventDefault();
+    if (e.repeat || held[e.code]) return;
+    const sign = ORBIT[e.code];
+    post({type: 'orbit', sign, fine});
+    const h = held[e.code] = {axis: 'w', sign, fine, gliding: false};
+    h.timer = setTimeout(() => { h.gliding = true; if (!glideTimer) glideTimer = setInterval(glideTick, 100); glideTick(); }, 300);
+    return;
+  }
+  if (TILT[e.code]) { e.preventDefault(); const [axis, sign] = TILT[e.code]; post({type: 'tilt', axis, sign, fine}); return; }
+  if (e.repeat) return;
+  if (STEPS[e.code]) post({type: 'set', values: {jog_step: STEPS[e.code]}});
+  if (e.code === 'KeyC') post({type: 'mode', mode: 'coarse'});
+  if (e.code === 'KeyF') post({type: 'mode', mode: 'fine'});
+  if (e.code === 'KeyH') post({type: 'level', on: !S.level});
+  if (e.code === 'KeyR') reverse(e.shiftKey);
+  if (e.code === 'BracketLeft') post({type: 'grip', delta: fine ? -1 : -5});
+  if (e.code === 'BracketRight') post({type: 'grip', delta: fine ? 1 : 5});
+});
+document.addEventListener('keyup', (e) => {
+  const h = held[e.code];
+  if (!h) return;
+  clearTimeout(h.timer);
+  delete held[e.code];
+  if (glideTimer) glideTick();          // sends the new (possibly zero) velocity
+});
+window.addEventListener('blur', releaseAll);
+setInterval(() => post({type: 'heartbeat'}), 250);
+
+// ---------------------------------------------------------------- game controller
+// Standard mapping (Xbox / PlayStation / most pads in the browser): axes 0,1
+// left stick, 2,3 right stick; buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT,
+// 7 RT, 8 View/Back, 9 Menu/Start, 12-15 D-pad up/down/left/right.
+const DEAD = 0.12;
+const shape = (x) => { const a = Math.abs(x); if (a < DEAD) return 0; const t = (a - DEAD) / (1 - DEAD); return Math.sign(x) * t * t; };
+let padPrev = [], padMoving = false, yHeld = 0;
+const SPEEDS = [0.2, 0.5, 1, 2, 5, 10];
+function pollPad() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const gp = pads[0];
+  $('padname').textContent = gp ? gp.id.slice(0, 42) : 'none: plug in, press a button';
+  $('c_pad').innerHTML = `controller <b>${gp ? 'ready' : '—'}</b>`;
+  $('c_pad').className = 'chip ' + (gp ? 'on' : '');
+  if (!gp) return;
+  const b = gp.buttons.map(x => x.value ?? (x.pressed ? 1 : 0));
+  const pressed = (i) => b[i] > 0.5 && !(padPrev[i] > 0.5);
+  const v = [-shape(gp.axes[1] || 0), -shape(gp.axes[0] || 0), -shape(gp.axes[3] || 0)];
+  const w = -shape(gp.axes[2] || 0);                // right stick left = anticlockwise
+  const grip = (b[7] || 0) - (b[6] || 0);          // RT closes, LT opens
+  const gripV = Math.abs(grip) < 0.05 ? 0 : grip;
+  const active = v.some(x => x !== 0) || gripV !== 0 || w !== 0;
+  if ((active || padMoving) && S.mode === 'fine') post({type: 'vel', v, w, grip: gripV});   // refresh while active; one zero on release
+  padMoving = active;
+  if (pressed(12)) post({type: 'jog', axis: 'f', sign: 1, fine: true});
+  if (pressed(13)) post({type: 'jog', axis: 'f', sign: -1, fine: true});
+  if (pressed(14)) post({type: 'jog', axis: 's', sign: 1, fine: true});
+  if (pressed(15)) post({type: 'jog', axis: 's', sign: -1, fine: true});
+  if (pressed(1)) post({type: 'hold'});
+  if (pressed(8)) post({type: 'mode', mode: 'coarse'});
+  if (pressed(9)) post({type: 'mode', mode: 'fine'});
+  if ((pressed(4) || pressed(5)) && S.params) {
+    const cur = S.params.pad_speed;
+    let i = SPEEDS.findIndex(s => s >= cur - 1e-9); if (i < 0) i = SPEEDS.length - 1;
+    i = Math.max(0, Math.min(SPEEDS.length - 1, i + (pressed(5) ? 1 : -1)));
+    post({type: 'set', values: {pad_speed: SPEEDS[i]}});
+  }
+  if (b[3] > 0.5) { yHeld += 1; if (yHeld === 30) post({type: 'reverse'}); } else yHeld = 0;   // ~1 s at 30 Hz
+  $('padstate').textContent = `stick → ${v.map(x => x.toFixed(2)).join(' ')}   grip ${gripV.toFixed(2)}` +
+    (yHeld ? `   Y held ${(yHeld / 30).toFixed(1)} s` : '');
+  padPrev = b;
+}
+setInterval(pollPad, 33);
+window.addEventListener('gamepadconnected', pollPad);
+
+// ---------------------------------------------------------------- drawing
+function niceStep(span) {
+  const raw = span / 8, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw);
+}
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v);
+function makeView(canvas, proj, isSide) {
+  const ctx = canvas.getContext('2d');
+  return function draw(s) {
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#0b0e12'; ctx.fillRect(0, 0, W, H);
+    if (!s.connected) { ctx.fillStyle = '#8a94a3'; ctx.font = '22px system-ui'; ctx.fillText('not connected', 20, 40); return; }
+    const span = +$('span').value;
+    const c = $('follow').checked ? proj(s.cmd) : proj([200, 0, 100]);
+    const k = W / span;
+    const X = (p) => W / 2 + (p[0] - c[0]) * k, Y = (p) => H / 2 - (p[1] - c[1]) * k;
+    const st = niceStep(span);
+    ctx.strokeStyle = '#1b2129'; ctx.lineWidth = 1; ctx.beginPath();
+    const x0 = c[0] - span / 2, y0 = c[1] - span / 2;
+    for (let g = Math.ceil(x0 / st) * st; g < x0 + span; g += st) { const x = X([g, 0]); ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let g = Math.ceil(y0 / st) * st; g < y0 + span; g += st) { const y = Y([0, g]); ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+    $('gridlbl').textContent = `grid ${st} mm`;
+    const line = (pts, color, w, dash) => {
+      if (!pts || pts.length < 2) return;
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath();
+      pts.map(proj).forEach((p, i) => i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)));
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    const dot = (p, color, r, hollow) => {
+      const q = proj(p); ctx.beginPath(); ctx.arc(X(q), Y(q), r, 0, 7);
+      if (hollow) { ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke(); } else { ctx.fillStyle = color; ctx.fill(); }
+    };
+    if (s.floor != null && isSide) {
+      const y = Y([0, s.floor]); ctx.strokeStyle = css('--warn'); ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    line(s.arm, '#5a6474', 5);
+    for (const p of s.arm || []) dot(p, '#7c8798', 3);
+    for (const [name, v] of Object.entries(s.poses || {})) {
+      const q = proj(v.p); ctx.fillStyle = css('--pose');
+      ctx.beginPath(); ctx.moveTo(X(q), Y(q) - 6); ctx.lineTo(X(q) + 6, Y(q)); ctx.lineTo(X(q), Y(q) + 6); ctx.lineTo(X(q) - 6, Y(q)); ctx.fill();
+      ctx.font = '13px system-ui'; ctx.fillText(name, X(q) + 8, Y(q) - 6);
+    }
+    if (s.rec && s.rec.path) {
+      line(s.rec.path, css('--rec'), 3, [4, 4]);
+      if (s.rec.start) {
+        const q = proj(s.rec.start); ctx.strokeStyle = css('--rec'); ctx.lineWidth = 2;
+        ctx.strokeRect(X(q) - 7, Y(q) - 7, 14, 14);
+        ctx.fillStyle = css('--rec'); ctx.font = 'bold 13px system-ui'; ctx.fillText('S', X(q) + 10, Y(q) + 5);
+      }
+    }
+    line(s.trail_cmd, css('--cmd'), 2);
+    line(s.trail_act, css('--act'), 2);
+    line(s.plan, css('--plan'), 2, [8, 6]);
+    dot(s.goal, css('--plan'), 9, true);
+    dot(s.cmd, css('--cmd'), 5);
+    dot(s.act, css('--act'), 5);
+  };
+}
+const drawTop = makeView($('top'), (p) => [-p[1], p[0]], false);
+const drawSide = makeView($('side'), (p) => [Math.hypot(p[0], p[1]), p[2]], true);
+
+function drawBubble(tiltAct, tiltCmd) {
+  const c = $('bubble'), ctx = c.getContext('2d'), W = c.width, R = W / 2 - 6;
+  ctx.clearRect(0, 0, W, W);
+  ctx.strokeStyle = '#3a4352'; ctx.lineWidth = 2;
+  for (const r of [R, R * 0.5, R * 0.1]) { ctx.beginPath(); ctx.arc(W / 2, W / 2, r, 0, 7); ctx.stroke(); }
+  ctx.fillStyle = '#8a94a3'; ctx.font = '18px system-ui'; ctx.fillText('1°', W / 2 + R * 0.5 - 4, W / 2 - 4);
+  const put = (t, color) => {
+    if (t == null) return;
+    const r = Math.min(R, (t / 2) * R);
+    ctx.beginPath(); ctx.arc(W / 2 + r, W / 2, 8, 0, 7); ctx.fillStyle = color; ctx.fill();
+  };
+  put(tiltCmd, '#f0b429'); put(tiltAct, '#4ea1ff');
+}
+
+// ---------------------------------------------------------------- state
+const f2 = (v, d = 2) => v == null ? '—' : (+v).toFixed(d);
+const xyz = (p) => p ? p.map(v => v.toFixed(2)).join('  ') : '—';
+function render(s) {
+  S = s;
+  let label = 'LIMP';
+  if (s.connected) {
+    if (s.mode === 'coarse') label = s.coarse_phase === 'live' ? 'COARSE · following leader' : 'COARSE · engaging';
+    else label = s.test ? `FINE · TEST ${s.test.i}/${s.test.n}` : `FINE · ${(s.source || '').toUpperCase()}`;
+  } else if (s.kind === 'sim') label = 'SIM · LIMP';
+  $('mode').innerHTML = `<b>${label}</b>`;
+  $('mode').className = 'chip ' + (s.connected && (s.mode === 'coarse' || !['hold'].includes(s.source)) ? 'hot' : '');
+  $('m_coarse').classList.toggle('active', s.connected && s.mode === 'coarse');
+  $('m_fine').classList.toggle('active', s.connected && s.mode === 'fine');
+  $('c_follower').innerHTML = `follower <b>${s.kind}${s.connected ? ' · torque on' : ' · limp'}</b>`;
+  $('c_follower').className = 'chip ' + (s.connected ? 'on' : '');
+  $('c_leader').innerHTML = `leader <b>${s.leader ? 'connected' : '—'}</b>`;
+  $('c_leader').className = 'chip ' + (s.leader ? 'on' : '');
+  $('c_level').innerHTML = `level <b>${s.level ? 'LOCKED' : (s.flat_taught ? 'taught' : 'not taught')}</b>`;
+  $('c_level').className = 'chip ' + (s.level ? 'on' : '');
+  $('c_hz').innerHTML = `loop <b>${s.loop_hz} Hz</b>`;
+  $('warn').style.display = s.warn ? 'block' : 'none';
+  $('warn').textContent = s.warn ? '⚠ ' + s.warn : '';
+  const hint = s.connected && s.mode === 'coarse' && s.coarse_phase === 'engaging'
+    ? 'COARSE: pose the leader like the follower and hold it still. ' + (s.hint || '') : '';
+  $('hint').style.display = hint ? 'block' : 'none';
+  $('hint').textContent = hint;
+  if (s.params) syncParams(s.params);
+  $('events').textContent = (s.events || []).slice().reverse().join('\n');
+
+  const names = Object.keys(s.poses || {});
+  $('poses').tBodies[0].innerHTML = names.map(n => {
+    const p = s.poses[n].p;
+    return `<tr><td>${n}${s.poses[n].level ? ' ⊥' : ''}</td><td>${p[0].toFixed(1)}</td><td>${p[1].toFixed(1)}</td><td>${p[2].toFixed(1)}</td>
+      <td><button data-go="${n}">Go</button> <button data-del="${n}">✕</button></td></tr>`;
+  }).join('');
+  for (const sel of [$('t_a'), $('t_b')]) {
+    if (document.activeElement === sel) continue;
+    const cur = sel.value;
+    sel.innerHTML = names.map(n => `<option>${n}</option>`).join('');
+    if (names.includes(cur)) sel.value = cur; else if (sel === $('t_b') && names[1]) sel.value = names[1];
+  }
+
+  const m = s.settled || {joints: {}};
+  $('m_count').textContent = `${m.n || 0} samples (${m.n_raw || 0} raw, ${m.n_comp || 0} corrected)`;
+  $('meas').tBodies[0].innerHTML = Object.entries(m.joints).map(([j, v]) =>
+    `<tr><td>${j}</td><td>${f2(v.err_up, 3)}</td><td>${f2(v.err_down, 3)}</td><td>${f2(v.backlash, 3)}</td><td>${v.n_up}/${v.n_down}</td><td>${f2(v.residual, 3)}</td></tr>`).join('');
+  $('m_tip').textContent = `mean tool-point error at rest (encoder-based): raw ${f2(m.tip_raw_mm)} mm · with droop correction ${f2(m.tip_comp_mm)} mm`;
+  $('tuning').tBodies[0].innerHTML = (s.tuning || []).slice().reverse().map(r => {
+    const p = r.params || {};
+    return `<tr><td>${new Date(r.t * 1000).toLocaleTimeString()}${r.kind === 'sim' ? ' (sim)' : ''}</td><td>${p.v_max}</td><td>${p.a_max}</td><td>${p.tau}</td><td>${p.servo_accel}</td><td>${p.droop_comp ? 'on' : 'off'}</td><td>${r.tuning ? `${r.tuning.P}/${r.tuning.D}/${r.tuning.start} ${r.tuning.ff ? 'ff' : '-'}` : '—'}</td><td>${f2(r.roughness_mm_s)}</td><td>${f2(r.wobble_mm)}</td><td>${f2(r.tracking_mm)}</td><td>${f2(r.settle_err_mm, 3)}</td></tr>`;
+  }).join('');
+
+  const r = s.rec || {};
+  const fine = s.connected && s.mode === 'fine';
+  $('rec_sum').textContent = s.connected && r.start
+    ? `${r.mm} mm · ${r.grips} gripper action${r.grips === 1 ? '' : 's'} · ${r.s} s` : '—';
+  $('rec_state').textContent = r.playing ? 'REVERSING' : (fine ? 'recording' : (s.connected ? 'paused (COARSE)' : ''));
+  $('b_reverse').disabled = !fine || r.playing || (!r.mm && !r.grips);
+  $('b_retreat').disabled = !fine || r.playing || !r.mm;
+  $('b_rec_reset').disabled = !fine || r.playing;
+  $('rev_bar').style.width = r.playing ? `${Math.round(100 * (r.progress || 0))}%` : '0';
+
+  if (!s.connected) { drawTop(s); drawSide(s); return; }
+  $('r_goal').textContent = xyz(s.goal);
+  $('r_cmd').textContent = xyz(s.cmd);
+  $('r_act').textContent = xyz(s.act);
+  $('r_err').textContent = `${f2(s.err_mm)} mm`;
+  $('r_tilt').textContent = s.tilt == null ? 'teach flat' : `${f2(s.tilt, 3)}° / ${f2(s.tilt_cmd, 3)}°`;
+  $('r_speed').textContent = `${f2(s.speed, 1)} mm/s`;
+  $('r_track').textContent = s.live.tracking_mm == null ? '—' : `${f2(s.live.tracking_mm)} mm`;
+  $('r_rough').textContent = s.live.roughness_mm_s == null ? '—' : `${f2(s.live.roughness_mm_s)} mm/s · ${f2(s.live.wobble_mm)} mm`;
+  $('joints').tBodies[0].innerHTML = Object.entries(s.joints).map(([j, v]) =>
+    `<tr><td>${j}</td><td>${f2(v.cmd)}</td><td>${f2(v.sent)}</td><td>${f2(v.act)}</td><td>${f2(v.cmd - v.act, 3)}</td><td>${f2(v.integ, 3)}</td><td>${v.load ?? '—'}</td><td>${v.temp ?? '—'}</td><td>${v.volt == null ? '—' : (v.volt / 10).toFixed(1)}</td></tr>`).join('');
+  for (const ax of 'fsz') if (document.activeElement !== $('lock_' + ax)) $('lock_' + ax).checked = s.locks[ax] != null;
+  if (document.activeElement !== $('level')) $('level').checked = s.level;
+  $('flatnote').textContent = s.flat_taught
+    ? 'Flat is taught. Re-teach after changing how the wafer sits in the jaw.'
+    : 'Teach flat: put the wafer flat on the surface, then press. That jaw orientation becomes "level".';
+  if (document.activeElement !== $('grip')) { $('grip').value = s.grip.goal; $('o_grip').textContent = s.grip.goal; }
+  $('g_val').textContent = `goal ${s.grip.goal}% · command ${s.grip.cmd}% · jaw ${s.grip.act}%`;
+  for (const k of ['p', 'd', 'start']) if (document.activeElement !== $('tune_' + k)) $('tune_' + k).value = s.params['tune_' + k];
+  const tr = s.tuning_read || {};
+  const now = ['shoulder_lift', 'elbow_flex', 'wrist_flex'].filter(j => tr[j]).map(j => `${j.split('_').pop()} P${tr[j].P} D${tr[j].D} start${tr[j].start}`).join(' · ');
+  const pending = now && ['shoulder_lift', 'elbow_flex', 'wrist_flex'].some(j => tr[j] && (tr[j].P !== s.params.tune_p || tr[j].D !== s.params.tune_d || tr[j].start !== s.params.tune_start));
+  $('tune_note').textContent = (now ? 'in the servos now: ' + now : 'read back from the servos at Connect') +
+    (pending ? ' · CHANGED: Return & release (at rest), then Connect to apply' : '');
+  $('ff_note').textContent = s.motion_model
+    ? 'fitted: ' + Object.entries(s.motion_model).map(([j, c]) => `${j.split('_').pop()} ${(c.lag_s * 1000).toFixed(0)} ms / ${c.dir_deg.toFixed(2)}°`).join(' · ')
+    : 'no motion model yet: move around in FINE for a minute, then "Refit from logs"';
+  drawBubble(s.tilt, s.tilt_cmd);
+  drawTop(s); drawSide(s);
+}
+$('poses').addEventListener('click', (e) => {
+  const go = e.target.dataset.go, del = e.target.dataset.del;
+  if (go) post({type: 'pose_goto', name: go});
+  if (del && confirm(`Delete pose '${del}'?`)) post({type: 'pose_delete', name: del});
+});
+
+const es = new EventSource('/stream');
+es.onmessage = (ev) => render(JSON.parse(ev.data));
+es.onerror = () => { $('warn').style.display = 'block'; $('warn').textContent = '⚠ lost connection to the console server'; };
+</script>
+</body>
+</html>

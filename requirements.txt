@@ -1,0 +1,12 @@
+# Python 3.12 (Windows). Install with install.ps1, which also puts the
+# calibrations where lerobot looks.
+#
+# lerobot[feetech] brings torch, numpy, opencv-python-headless and Pillow, plus
+# the Feetech STS3215 servo SDK and pyserial. Verified working together on
+# 13 Oct 2026: lerobot 0.6.1, numpy 2.2.6, opencv-python-headless 4.13.0,
+# pillow 12.3.0, pyserial 3.5.
+lerobot[feetech]==0.6.1
+
+# cameras.py: DirectShow device paths, to find a webcam by the USB port it is
+# plugged into instead of by its (unstable) OpenCV index. Pulls in comtypes.
+pygrabber==0.2

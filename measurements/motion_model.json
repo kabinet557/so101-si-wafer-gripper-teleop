@@ -1,0 +1,42 @@
+{
+  "joints": {
+    "shoulder_pan": {
+      "lag_s": 0.1001,
+      "dir_deg": 0.436,
+      "n": 5737,
+      "spread_deg": 0.776,
+      "resid_deg": 0.564
+    },
+    "shoulder_lift": {
+      "lag_s": 0.1189,
+      "dir_deg": 0.471,
+      "n": 15633,
+      "spread_deg": 1.021,
+      "resid_deg": 0.487
+    },
+    "elbow_flex": {
+      "lag_s": 0.1693,
+      "dir_deg": 0.536,
+      "n": 14136,
+      "spread_deg": 1.125,
+      "resid_deg": 0.64
+    },
+    "wrist_flex": {
+      "lag_s": 0.1163,
+      "dir_deg": 0.373,
+      "n": 12204,
+      "spread_deg": 0.877,
+      "resid_deg": 0.348
+    }
+  },
+  "files": [
+    "20261014_023725_real.csv",
+    "20261014_023827_real.csv",
+    "20261014_023856_real.csv",
+    "20261014_030144_real.csv",
+    "20261014_030355_real.csv",
+    "20261014_030622_real.csv",
+    "20261014_030919_real.csv",
+    "20261014_033307_real.csv"
+  ]
+}
